@@ -1,5 +1,6 @@
 // State Management
 let updates = [];
+let filteredUpdates = [];
 let activeFilter = 'all';
 let searchQuery = '';
 let currentTweetUpdate = null;
@@ -12,6 +13,8 @@ const btnRefresh = document.getElementById('btn-refresh');
 const spinnerIcon = document.getElementById('spinner-icon');
 const searchInput = document.getElementById('search-input');
 const syncTimeLabel = document.getElementById('sync-time-label');
+const btnThemeToggle = document.getElementById('btn-theme-toggle');
+const btnExport = document.getElementById('btn-export');
 
 // Counts DOM
 const countAll = document.getElementById('count-all');
@@ -37,6 +40,11 @@ const toastMessage = document.getElementById('toast-message');
 
 // Initialize Application
 document.addEventListener('DOMContentLoaded', () => {
+    // Load saved theme
+    const savedTheme = localStorage.getItem('theme') || 'dark';
+    if (savedTheme === 'light') {
+        document.body.classList.add('light-theme');
+    }
     fetchReleaseNotes(false);
     setupEventListeners();
 });
@@ -46,6 +54,19 @@ function setupEventListeners() {
     // Refresh/Sync button
     btnRefresh.addEventListener('click', () => {
         fetchReleaseNotes(true);
+    });
+
+    // Theme Toggle button
+    btnThemeToggle.addEventListener('click', () => {
+        document.body.classList.toggle('light-theme');
+        const isLight = document.body.classList.contains('light-theme');
+        localStorage.setItem('theme', isLight ? 'light' : 'dark');
+        showToast(isLight ? 'Switched to Light Theme' : 'Switched to Dark Theme');
+    });
+
+    // Export CSV button
+    btnExport.addEventListener('click', () => {
+        exportToCSV();
     });
 
     // Search bar
@@ -208,6 +229,7 @@ function applyFiltersAndSearch() {
         });
     }
 
+    filteredUpdates = filtered;
     renderGrid(filtered);
 }
 
@@ -286,8 +308,22 @@ function createCardElement(item, index) {
         openTweetModal(item);
     });
     
+    const copyBtn = document.createElement('button');
+    copyBtn.className = 'btn-card-action copy-btn';
+    copyBtn.innerHTML = `
+        <svg class="btn-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+        </svg>
+        Copy
+    `;
+    copyBtn.addEventListener('click', () => {
+        copyToClipboard(item);
+    });
+    
     footer.appendChild(docBtn);
     footer.appendChild(tweetBtn);
+    footer.appendChild(copyBtn);
     
     card.appendChild(header);
     card.appendChild(body);
@@ -403,4 +439,62 @@ function showToast(message) {
 function formatTime(date) {
     return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + 
            ' (' + date.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ')';
+}
+
+// Export Filtered Release Notes to CSV File
+function exportToCSV() {
+    if (filteredUpdates.length === 0) {
+        showToast('No updates to export.');
+        return;
+    }
+    
+    const headers = ["Date", "Type", "Content Text", "Link", "Tweet Text"];
+    const rows = filteredUpdates.map(item => [
+        item.date,
+        item.type,
+        item.content_text,
+        item.link,
+        item.tweet_text
+    ]);
+    
+    // Convert matrix rows to properly escaped CSV format
+    let csvContent = headers.map(h => `"${h.replace(/"/g, '""')}"`).join(",") + "\r\n";
+    rows.forEach(row => {
+        csvContent += row.map(val => `"${(val || '').replace(/"/g, '""')}"`).join(",") + "\r\n";
+    });
+    
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", `bq_releases_${new Date().toISOString().split('T')[0]}.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    
+    showToast(`Exported ${filteredUpdates.length} releases to CSV!`);
+}
+
+// Copy release note summary and link to clipboard
+async function copyToClipboard(item) {
+    const textToCopy = `${item.type} (${item.date}): ${item.content_text}\n\nRead more: ${item.link}`;
+    try {
+        await navigator.clipboard.writeText(textToCopy);
+        showToast('Copied update to clipboard!');
+    } catch (err) {
+        console.error('Failed to copy: ', err);
+        // Fallback for older/sandboxed browsers
+        const textarea = document.createElement('textarea');
+        textarea.value = textToCopy;
+        document.body.appendChild(textarea);
+        textarea.select();
+        try {
+            document.execCommand('copy');
+            showToast('Copied update to clipboard!');
+        } catch (e) {
+            showToast('Failed to copy text.');
+        }
+        document.body.removeChild(textarea);
+    }
 }
