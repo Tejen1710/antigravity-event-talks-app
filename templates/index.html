@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes Dashboard</title>
+    <meta name="description" content="A premium real-time dashboard tracking the latest features, changes, and deprecations in Google Cloud BigQuery with instant sharing capabilities.">
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <!-- Custom Stylesheet -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo-container">
+                    <svg class="logo-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M12 22C17.5228 22 22 17.5228 22 12C22 6.47715 17.5228 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22Z" fill="url(#logo-grad)"/>
+                        <path d="M7 11H17V13H7V11ZM7 7H17V9H7V7ZM7 15H13V17H7V15Z" fill="white"/>
+                        <defs>
+                            <linearGradient id="logo-grad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+                                <stop stop-color="#00f0ff"/>
+                                <stop offset="1" stop-color="#8b5cf6"/>
+                            </linearGradient>
+                        </defs>
+                    </svg>
+                    <div class="logo-text">
+                        <span class="brand-name">BQ Release Hub</span>
+                        <span class="brand-sub">BigQuery Tracker</span>
+                    </div>
+                </div>
+            </div>
+            
+            <nav class="sidebar-nav">
+                <div class="nav-section-title">Views</div>
+                <button class="nav-btn active" id="btn-view-all">
+                    <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+                    All Updates
+                </button>
+                
+                <div class="nav-section-title">Filters</div>
+                <div class="filter-pills-container">
+                    <button class="filter-pill active" data-filter="all" id="pill-all">All <span class="badge" id="count-all">0</span></button>
+                    <button class="filter-pill" data-filter="feature" id="pill-feature">Features <span class="badge badge-feature" id="count-feature">0</span></button>
+                    <button class="filter-pill" data-filter="change" id="pill-change">Changes <span class="badge badge-change" id="count-change">0</span></button>
+                    <button class="filter-pill" data-filter="deprecation" id="pill-deprecation">Deprecations <span class="badge badge-deprecation" id="count-deprecation">0</span></button>
+                </div>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="sync-status">
+                    <span class="status-indicator online"></span>
+                    <div class="sync-text">
+                        <div class="sync-title">System Status</div>
+                        <div class="sync-time" id="sync-time-label">Never Synced</div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Top Navbar -->
+            <header class="top-nav">
+                <div class="search-container">
+                    <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <input type="text" id="search-input" placeholder="Search releases by keyword, tags, or date...">
+                </div>
+
+                <div class="action-container">
+                    <button class="refresh-btn" id="btn-refresh" title="Refresh Release Notes">
+                        <svg class="refresh-icon" id="spinner-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="23 4 23 10 17 10"></polyline>
+                            <polyline points="1 20 1 14 7 14"></polyline>
+                            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                        </svg>
+                        <span class="btn-text">Sync Feed</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Content Area -->
+            <section class="content-body">
+                <div class="dashboard-header">
+                    <div>
+                        <h1 class="dashboard-title">BigQuery Releases</h1>
+                        <p class="dashboard-subtitle">Monitor change histories, feature additions, and deprecation schedules instantly.</p>
+                    </div>
+                </div>
+
+                <!-- Feed Loader -->
+                <div class="loader-container" id="feed-loader">
+                    <div class="glow-spinner"></div>
+                    <p class="loader-text">Fetching latest release notes from Google Cloud...</p>
+                </div>
+
+                <!-- Empty State -->
+                <div class="empty-state hidden" id="empty-state">
+                    <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                    <h3>No Release Notes Found</h3>
+                    <p>We couldn't find any updates matching your search query or selected filters. Try adjusting your settings.</p>
+                </div>
+
+                <!-- Release Grid -->
+                <div class="release-grid" id="release-grid">
+                    <!-- Cards injected by JS -->
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Twitter Composer Modal -->
+    <div class="modal-overlay hidden" id="tweet-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title-area">
+                    <svg class="x-logo-mini" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+                    </svg>
+                    <h3>Draft your Tweet</h3>
+                </div>
+                <button class="close-modal-btn" id="btn-close-modal">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+            </div>
+            
+            <div class="modal-body">
+                <div class="tweet-card-preview">
+                    <div class="tweet-user">
+                        <div class="avatar-placeholder">BQ</div>
+                        <div class="user-info">
+                            <span class="user-name">You</span>
+                            <span class="user-handle">@sharing_release</span>
+                        </div>
+                    </div>
+                    <textarea class="tweet-editor" id="tweet-text-input" rows="6" maxlength="280"></textarea>
+                    
+                    <div class="tweet-preview-meta">
+                        <div class="char-counter-container">
+                            <span class="char-count" id="char-count-label">0</span>/280
+                            <div class="char-progress-bar">
+                                <div class="char-progress-fill" id="char-progress-fill"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button class="btn-secondary" id="btn-cancel-tweet">Cancel</button>
+                <button class="btn-primary" id="btn-send-tweet">
+                    <svg class="x-logo-btn" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+                    </svg>
+                    Post to X / Twitter
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast hidden">
+        <span id="toast-message">Success!</span>
+    </div>
+
+    <!-- Custom JavaScript -->
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
